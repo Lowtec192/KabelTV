@@ -75,7 +75,7 @@ Der Code steht unter der [MIT-Lizenz](LICENSE).
 ## Senderlogos und Marken
 
 - Dieses Projekt enthält **keine Senderlogos**. Die Bilder oben zeigen erfundene Testsender.
-- KabelTV lädt von sich aus keine Senderlogos aus dem Internet. Eigene Bilder lassen sich pro Radiosender festlegen und bleiben auf dem eigenen PC.
+- KabelTV lädt **keine Senderlogos aus dem Internet**. Eigene Bilder lassen sich per Rechtsklick festlegen oder in den Ordner `%APPDATA%\KabelTV\logos` legen. Der Dateiname entspricht dem Sendernamen, zum Beispiel `NDR 90,3.png`.
 - Logos und Sendernamen gehören den jeweiligen Rechteinhabern und fallen nicht unter die MIT-Lizenz.
 - KabelTV ist ein privates Projekt und steht in keiner Verbindung zu FRITZ! (AVM), Amazon, VideoLAN oder den Sendern.
 
