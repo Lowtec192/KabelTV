@@ -1,0 +1,7 @@
+*.exe
+*.zip
+.vs/
+bin/
+obj/
+sender.m3u
+einstellungen.ini

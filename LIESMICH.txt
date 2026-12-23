@@ -1,0 +1,72 @@
+﻿KabelTV - Fernsehen über die FRITZ!Box Cable
+============================================
+
+EINRICHTEN
+1. VLC media player 3.x muss installiert sein (www.videolan.org).
+2. Auf der FRITZ!Box muss unter "DVB-C" Live-TV aktiviert sein.
+3. Den Ordner KabelTV auf den PC kopieren, KabelTV.exe starten.
+4. Die Frage nach der Senderliste mit "Ja" beantworten.
+5. Fragt die Windows-Firewall: "Private Netzwerke" zulassen.
+6. In der Liste den Stern der Lieblingssender anklicken.
+
+BEDIENUNG
+Sender anklicken       umschalten
+Pfeil hoch / runter    voriger / nächster Sender
+Zifferntasten          Sendernummer direkt eingeben
+Pfeil links / rechts   leiser / lauter (auch Mausrad)
+Regler unten           Lautstärke mit der Maus einstellen
+M                      Ton aus / an
+F oder Doppelklick     Vollbild, zurück mit Esc
+Rechtsklick ins Bild   Tonspur und Untertitel
+Im Vollbild: Maus an den linken Rand schieben = Senderliste
+
+PAUSE
+Leertaste oder "Pause"  anhalten / weiterschauen
+L oder "Live"           zurück zum aktuellen Livebild
+Höchstens 60 Minuten. Ein HD-Sender braucht dabei grob 5 bis 7 GB
+pro Stunde. Beim Senderwechsel wird die Aufzeichnung gelöscht.
+
+TELETEXT
+T oder Knopf "Text"     ein / aus
+Drei Zifferntasten     Seite wählen, z. B. 300
+Pfeil hoch / runter    nächste / vorige Seite
+Bild hoch / runter     Sender wechseln (schließt den Text)
+Esc                    Text schließen
+Eine Seite erscheint erst nach einigen Sekunden.
+
+FERNBEDIENUNG (Fire TV, mit Empfänger am USB-Anschluss)
+Hoch / runter          Sender wechseln
+OK oder links          Senderliste öffnen: hoch/runter wählen, OK = einschalten,
+                       links/rechts = Favoriten, TV, Radio
+Rechts oder Mikrofon   Sendername und Uhrzeit zeigen
+Zurück                 Liste oder Text schließen, sonst letzter Sender
+Haus                   Vollbild ein / aus
+Menü                   Senderliste öffnen / schließen
+Play/Pause             Pause, Vorspulen = zurück zu Live
+TV-/Programmtaste      Teletext (hoch/runter = Seite, links/rechts = 10 Seiten)
+Laut, leise, stumm     Lautstärke
+App-Tasten             kurz: Lieblingssender, 2 Sekunden halten: aktuellen Sender merken
+Power                  Fernsehen aus / ein (das Programm bleibt geöffnet)
+
+SENDER VERWALTEN
+Oben rechts: Sender laden, m3u-Datei öffnen, umbenennen, sortieren,
+löschen oder eigene Links eintragen. Erneutes Laden von der Box
+aktualisiert die Links; Favoriten und Reihenfolge bleiben erhalten.
+
+RUCKELT DAS BILD?
+Unter "Sender verwalten" unten den Puffer erhöhen (Standard 3 s).
+Größer = weniger Ruckler, das Umschalten dauert aber länger.
+
+HELL ODER DUNKEL
+Beim ersten Start richtet sich KabelTV nach Windows. Umschalten mit
+dem Sonne/Mond-Knopf oben rechts, die Wahl wird gespeichert.
+
+SENDERLOGOS IM RADIO
+Die Logos kommen aus dem Internet (tv.avm.de) und werden im Ordner
+"logos" neben der Senderliste gespeichert. Fehlt eines: Rechtsklick
+ins Bild, "Eigenes Logo wählen".
+
+Die Liste liegt in %APPDATA%\KabelTV\sender.m3u. Liegt eine
+sender.m3u neben der KabelTV.exe, wird diese verwendet.
+
+KabelTV · entwickelt von Lowtec zusammen mit Claude (Anthropic)

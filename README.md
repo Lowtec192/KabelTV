@@ -1,0 +1,76 @@
+<p align="center"><img src="src/logo.png" width="96" alt="KabelTV-Logo"></p>
+
+# KabelTV
+
+Einfacher TV- und Radio-Viewer für Windows, der die Live-TV-Streams einer FRITZ!Box Cable abspielt. Statt mit m3u-Dateien in VLC zu hantieren, gibt es eine Senderliste: anklicken, läuft.
+
+| Hell | Dunkel |
+|---|---|
+| ![Radioansicht hell](docs/hell.png) | ![Radioansicht dunkel](docs/dunkel.png) |
+
+## Funktionen
+
+- Lädt die Senderliste direkt von der FRITZ!Box, alternativ aus m3u-Dateien
+- Favoriten, Suche, Sender umbenennen, sortieren und eigene Links eintragen
+- Pause für das laufende Programm (bis 60 Minuten) und zurück zu Live
+- Teletext, Untertitel und Wahl der Tonspur
+- Radioansicht mit Senderlogo
+- Einstellbarer Puffer gegen Ruckler im WLAN
+- Helles und dunkles Design
+- Bedienung per Maus, Tastatur oder Fire-TV-Fernbedienung (siehe unten)
+
+## Voraussetzungen
+
+- Windows 10 oder 11
+- [VLC media player](https://www.videolan.org/) 3.x, KabelTV nutzt ihn im Hintergrund als Abspieler
+- FRITZ!Box Cable mit aktiviertem Live-TV (Menü „DVB-C“), entwickelt für die 6660 Cable
+
+## Installation
+
+1. KabelTV herunterladen (unter „Releases“, sobald eines vorliegt) oder selbst bauen.
+2. Ordner auf den PC kopieren und `KabelTV.exe` starten. Eine Installation ist nicht nötig.
+3. Beim ersten Start die Senderliste von der FRITZ!Box laden lassen.
+4. Fragt die Windows-Firewall, „Private Netzwerke“ zulassen.
+
+`KabelTV-32bit.exe` wird nur gebraucht, wenn VLC als 32-Bit-Version installiert ist. KabelTV wechselt dann von selbst dorthin, beide Dateien müssen im selben Ordner liegen.
+
+Die Programme sind nicht signiert, SmartScreen kann deshalb beim ersten Start warnen.
+
+## Tasten
+
+| Taste | Funktion |
+|---|---|
+| Pfeil hoch / runter | Sender wechseln |
+| Ziffern | Sendernummer, im Teletext die Seite |
+| Pfeil links / rechts, Mausrad | Lautstärke |
+| M | Ton aus / an |
+| F, Enter, Doppelklick | Vollbild, zurück mit Esc |
+| Leertaste / L | Pause / zurück zu Live |
+| T | Teletext |
+| Strg + F | Sender suchen |
+| Rechtsklick ins Bild | Tonspur, Untertitel, eigenes Radiologo |
+
+Im Vollbild erscheint die Senderliste, wenn die Maus an den linken Rand fährt. Eine Kurzanleitung liegt als [LIESMICH.txt](LIESMICH.txt) bei.
+
+## Fernbedienung
+
+Windows verweigert manche Fire-TV-Fernbedienungen (getestet: P4C6EN) mit einem Treiberfehler. Der Empfänger **FireRemote**, ein XIAO ESP32-C6 am USB-Anschluss, umgeht das. Er ist ein eigenes Projekt. KabelTV findet ihn selbst und zeigt unten den Batteriestand an.
+
+KabelTV sucht dafür serielle Anschlüsse mit der USB-Kennung `303A:1001`, sendet `?` und erwartet `FR HELLO`. Meldet sich ein Board anders, lässt KabelTV es in Ruhe.
+
+## Dateien
+
+Senderliste (`sender.m3u`), Einstellungen und Logos liegen in `%APPDATA%\KabelTV`. Liegt eine `sender.m3u` neben der `KabelTV.exe`, benutzt das Programm stattdessen diesen Ordner. Radiologos werden einmalig von `tv.avm.de` geladen.
+
+## Selbst bauen
+
+`src\build.bat` ausführen. Das Skript nutzt den C#-Compiler, der in Windows schon enthalten ist. Der Code muss deshalb bei C# 5 bleiben.
+
+Für ein Release die Version in `src/KabelTV.cs` (`AssemblyVersion` und `AssemblyFileVersion`) erhöhen und einen passenden Tag pushen, zum Beispiel `v1.9`. GitHub Actions baut dann und legt das Release an.
+
+## Hinweis
+
+KabelTV ist ein privates Projekt und steht in keiner Verbindung zu FRITZ! (AVM), Amazon oder VideoLAN.
+
+---
+KabelTV · entwickelt von Lowtec zusammen mit Claude (Anthropic)

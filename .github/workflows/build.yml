@@ -1,0 +1,42 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bauen
+        shell: cmd
+        run: src\build.bat
+
+      - name: Paket packen
+        shell: pwsh
+        run: |
+          $v = [Version](Get-Item KabelTV.exe).VersionInfo.FileVersion
+          $v = if ($v.Build -gt 0) { $v.ToString(3) } else { $v.ToString(2) }
+          if ($env:GITHUB_REF -like 'refs/tags/v*' -and $env:GITHUB_REF_NAME -ne "v$v") { throw "Tag $env:GITHUB_REF_NAME passt nicht zur Version $v im Quellcode" }
+          New-Item -ItemType Directory KabelTV | Out-Null
+          Copy-Item KabelTV.exe, KabelTV-32bit.exe, LIESMICH.txt KabelTV
+          Compress-Archive KabelTV "KabelTV-$v.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KabelTV
+          path: KabelTV/
+
+      - name: Release anlegen
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME (Get-Item KabelTV-*.zip).Name --title "KabelTV $env:GITHUB_REF_NAME" --generate-notes
