@@ -68,9 +68,16 @@ Senderliste (`sender.m3u`), Einstellungen und Logos liegen in `%APPDATA%\KabelTV
 
 Für ein Release die Version in `src/KabelTV.cs` (`AssemblyVersion` und `AssemblyFileVersion`) erhöhen und einen passenden Tag pushen, zum Beispiel `v1.9`. GitHub Actions baut dann und legt das Release an.
 
-## Hinweis
+## Lizenz
 
-KabelTV ist ein privates Projekt und steht in keiner Verbindung zu FRITZ! (AVM), Amazon oder VideoLAN.
+Der Code steht unter der [MIT-Lizenz](LICENSE).
+
+## Senderlogos und Marken
+
+- Dieses Projekt enthält **keine Senderlogos**. Die Bilder oben zeigen erfundene Testsender.
+- Zu Radiosendern ruft KabelTV Logos vom Server `tv.avm.de` ab und speichert sie nur auf dem eigenen PC. Ab Version 1.10 wird das abschaltbar und ist dann anfangs aus.
+- Logos und Sendernamen gehören den jeweiligen Rechteinhabern und fallen nicht unter die MIT-Lizenz.
+- KabelTV ist ein privates Projekt und steht in keiner Verbindung zu FRITZ! (AVM), Amazon, VideoLAN oder den Sendern.
 
 ---
 KabelTV · entwickelt von Lowtec zusammen mit Claude (Anthropic)
