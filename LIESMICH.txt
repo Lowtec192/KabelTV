@@ -62,9 +62,9 @@ Beim ersten Start richtet sich KabelTV nach Windows. Umschalten mit
 dem Sonne/Mond-Knopf oben rechts, die Wahl wird gespeichert.
 
 SENDERLOGOS IM RADIO
-Die Logos kommen aus dem Internet (tv.avm.de) und werden im Ordner
-"logos" neben der Senderliste gespeichert. Fehlt eines: Rechtsklick
-ins Bild, "Eigenes Logo wählen".
+Eigenes Logo festlegen: Radiosender einschalten, Rechtsklick ins
+Bild, "Eigenes Logo wählen". Die Bilder liegen im Ordner "logos"
+neben der Senderliste.
 
 Die Liste liegt in %APPDATA%\KabelTV\sender.m3u. Liegt eine
 sender.m3u neben der KabelTV.exe, wird diese verwendet.

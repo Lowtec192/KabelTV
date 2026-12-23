@@ -26,8 +26,8 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("KabelTV")]
 [assembly: AssemblyDescription("TV-Viewer fuer FRITZ!Box Cable")]
 [assembly: AssemblyCompany("Lowtec")]
-[assembly: AssemblyVersion("1.9.0.0")]
-[assembly: AssemblyFileVersion("1.9.0.0")]
+[assembly: AssemblyVersion("1.10.0.0")]
+[assembly: AssemblyFileVersion("1.10.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.7.2")]
 
 namespace KabelTV
@@ -192,6 +192,7 @@ namespace KabelTV
         public static int Volume = 80;
         public static string Host = "fritz.box";
         public static string Design = "auto"; // auto, hell, dunkel
+        public static bool WebLogos; // Radiologos aus dem Internet, siehe Logos.SwitchVisible
         public static readonly string[] AppKeys = { "", "", "", "" }; // Senderlinks der App-Tasten
         public static int Buffer = 3000; // Netzwerkpuffer in ms
         static string ListFile { get { return Path.Combine(Dir, "sender.m3u"); } }
@@ -235,6 +236,7 @@ namespace KabelTV
                     case "letzter": LastUrl = v; break;
                     case "box": if (v != "") Host = v; break;
                     case "taste1": case "taste2": case "taste3": case "taste4": AppKeys[l[5] - '1'] = v; break;
+                    case "weblogos": WebLogos = v == "1"; break;
                     case "design": if (v == "hell" || v == "dunkel") Design = v; break;
                     case "puffer": int p; if (int.TryParse(v, out p)) Buffer = Math.Max(300, Math.Min(20000, p)); break;
                     case "lautstaerke": int n; if (int.TryParse(v, out n)) Volume = Math.Max(0, Math.Min(100, n)); break;
@@ -264,7 +266,7 @@ namespace KabelTV
 
         public static void SaveSettings()
         {
-            try { Safe(IniFile, "letzter=" + LastUrl + "\r\nbox=" + Host + "\r\ndesign=" + Design + "\r\npuffer=" + Buffer + "\r\nlautstaerke=" + Volume + "\r\n"
+            try { Safe(IniFile, "letzter=" + LastUrl + "\r\nbox=" + Host + "\r\nweblogos=" + (WebLogos ? "1" : "0") + "\r\ndesign=" + Design + "\r\npuffer=" + Buffer + "\r\nlautstaerke=" + Volume + "\r\n"
                 + string.Concat(AppKeys.Select((u, i) => "taste" + (i + 1) + "=" + u + "\r\n"))); }
             catch (Exception) { /* Einstellungen sind nicht kritisch */ }
         }
@@ -280,10 +282,13 @@ namespace KabelTV
 
     // ------------------------------------------------------------ Senderlogos
 
-    // Reihenfolge: eigenes Logo oder Zwischenspeicher im Ordner "logos", sonst der
+    // Reihenfolge: Bild im Ordner "logos", sonst (nur wenn Store.WebLogos an ist) der
     // AVM-Server, von dem auch die FRITZ!Box-Oberflaeche ihre Logos holt.
     static class Logos
     {
+        // Der Abruf ist aus und der Schalter in "Sender verwalten" versteckt, bis eine Quelle
+        // gefunden ist, bei der die Rechte geklaert sind (z. B. RadioDNS).
+        public static readonly bool SwitchVisible = false;
         const string Server = "https://tv.avm.de/tvapp/logos/radio/";
         const int MaxBytes = 4 * 1024 * 1024;
         static readonly HashSet<string> missing = new HashSet<string>();
@@ -307,6 +312,7 @@ namespace KabelTV
             var local = LocalFile(file);
             try { if (File.Exists(local)) return Read(File.ReadAllBytes(local)); }
             catch (Exception) { /* beschaedigte Datei: neu laden */ }
+            if (!Store.WebLogos) return null;
             lock (missing) if (missing.Contains(file)) return null;
             foreach (var f in new[] { file, file.Replace("_", "") }.Distinct()) // z. B. "NDR 90,3" -> ndr903
                 try
@@ -2518,6 +2524,7 @@ namespace KabelTV
         readonly Label info;
         readonly PillButton box;
         readonly ComboBox buffer;
+        readonly CheckBox webLogos;
         readonly List<int> bufferValues = new List<int> { 1000, 2000, 3000, 5000, 8000 };
 
         public EditForm(List<Channel> channels)
@@ -2578,6 +2585,9 @@ namespace KabelTV
             buffer.SelectedIndex = bufferValues.IndexOf(Store.Buffer);
             left.Controls.Add(buffer);
             new ToolTip().SetToolTip(buffer, "Größer = weniger Ruckler, aber längere Wartezeit beim Umschalten");
+            webLogos = new CheckBox { Text = "Radiologos laden", AutoSize = true, Checked = Store.WebLogos, Visible = Logos.SwitchVisible, Margin = new Padding(Ui.S(16), Ui.S(14), 0, 0) };
+            new ToolTip().SetToolTip(webLogos, "Fehlende Radiologos aus dem Internet holen");
+            left.Controls.Add(webLogos);
             var right = new FlowLayoutPanel { Dock = DockStyle.Right, Width = Ui.S(250), WrapContents = false, Padding = new Padding(0, Ui.S(2), 0, 0) };
             right.Controls.Add(Ui.Btn("Abbrechen", 110, (s, e) => DialogResult = DialogResult.Cancel));
             var ok = Ui.Btn("Speichern", 116, (s, e) => Ok(), Glyph.None, Look.Accent);
@@ -2724,6 +2734,7 @@ namespace KabelTV
             var h = host.Text.Trim();
             if (h != "") Store.Host = h;
             Store.Buffer = bufferValues[buffer.SelectedIndex];
+            if (Logos.SwitchVisible) Store.WebLogos = webLogos.Checked;
             Result = l;
             DialogResult = DialogResult.OK;
         }

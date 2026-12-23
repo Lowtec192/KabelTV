@@ -14,7 +14,7 @@ Einfacher TV- und Radio-Viewer für Windows, der die Live-TV-Streams einer FRITZ
 - Favoriten, Suche, Sender umbenennen, sortieren und eigene Links eintragen
 - Pause für das laufende Programm (bis 60 Minuten) und zurück zu Live
 - Teletext, Untertitel und Wahl der Tonspur
-- Radioansicht mit Senderlogo
+- Radioansicht, auf Wunsch mit eigenem Senderlogo
 - Einstellbarer Puffer gegen Ruckler im WLAN
 - Helles und dunkles Design
 - Bedienung per Maus, Tastatur oder Fire-TV-Fernbedienung (siehe unten)
@@ -60,7 +60,7 @@ KabelTV sucht dafür serielle Anschlüsse mit der USB-Kennung `303A:1001`, sende
 
 ## Dateien
 
-Senderliste (`sender.m3u`), Einstellungen und Logos liegen in `%APPDATA%\KabelTV`. Liegt eine `sender.m3u` neben der `KabelTV.exe`, benutzt das Programm stattdessen diesen Ordner. Radiologos werden einmalig von `tv.avm.de` geladen.
+Senderliste (`sender.m3u`), Einstellungen und Logos liegen in `%APPDATA%\KabelTV`. Liegt eine `sender.m3u` neben der `KabelTV.exe`, benutzt das Programm stattdessen diesen Ordner.
 
 ## Selbst bauen
 
@@ -75,7 +75,7 @@ Der Code steht unter der [MIT-Lizenz](LICENSE).
 ## Senderlogos und Marken
 
 - Dieses Projekt enthält **keine Senderlogos**. Die Bilder oben zeigen erfundene Testsender.
-- Zu Radiosendern ruft KabelTV Logos vom Server `tv.avm.de` ab und speichert sie nur auf dem eigenen PC. Ab Version 1.10 wird das abschaltbar und ist dann anfangs aus.
+- KabelTV lädt von sich aus keine Senderlogos aus dem Internet. Eigene Bilder lassen sich pro Radiosender festlegen und bleiben auf dem eigenen PC.
 - Logos und Sendernamen gehören den jeweiligen Rechteinhabern und fallen nicht unter die MIT-Lizenz.
 - KabelTV ist ein privates Projekt und steht in keiner Verbindung zu FRITZ! (AVM), Amazon, VideoLAN oder den Sendern.
 
