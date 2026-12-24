@@ -234,6 +234,7 @@ namespace KabelTV
                 {
                     case "letzter": LastUrl = v; break;
                     case "box": if (v != "") Host = v; break;
+                    default: if (l.StartsWith("fb ", StringComparison.Ordinal)) RemoteKeys.Read(l.Substring(3, i - 3), v); break;
                     case "taste1": case "taste2": case "taste3": case "taste4": AppKeys[l[5] - '1'] = v; break;
                     case "design": if (v == "hell" || v == "dunkel") Design = v; break;
                     case "puffer": int p; if (int.TryParse(v, out p)) Buffer = Math.Max(300, Math.Min(20000, p)); break;
@@ -265,7 +266,7 @@ namespace KabelTV
         public static void SaveSettings()
         {
             try { Safe(IniFile, "letzter=" + LastUrl + "\r\nbox=" + Host + "\r\ndesign=" + Design + "\r\npuffer=" + Buffer + "\r\nlautstaerke=" + Volume + "\r\n"
-                + string.Concat(AppKeys.Select((u, i) => "taste" + (i + 1) + "=" + u + "\r\n"))); }
+                + string.Concat(AppKeys.Select((u, i) => "taste" + (i + 1) + "=" + u + "\r\n")) + RemoteKeys.Write()); }
             catch (Exception) { /* Einstellungen sind nicht kritisch */ }
         }
 
@@ -645,6 +646,61 @@ namespace KabelTV
         public void SetSubtitle(int id) { jobs.Add(() => Subtitle(id)); }
         public void Shutdown() { stopping = true; jobs.Add(() => { }); }
         public bool Finished { get { return !thread.IsAlive; } }
+    }
+
+    // Tasten der Fernbedienung und ihre Funktionen. Gespeichert wird nur, was vom Standard
+    // abweicht, z. B. "fb 2:223=vollbildwechsel" (Report-ID:Code in Hex).
+    static class RemoteKeys
+    {
+        public const int Up = 0x10052, Down = 0x10051, Left = 0x10050, Right = 0x1004F, Ok = 0x10028, Back = 0x100F1, Power = 0x10066;
+
+        public class Key { public int Code; public string Name, Default; }
+        static Key K(int code, string name, string def) { return new Key { Code = code, Name = name, Default = def }; }
+        public static readonly Key[] All =
+        {
+            K(Power, "Ein/Aus", "standby"), K(0x20221, "Mikrofon", "info"),
+            K(Up, "Hoch", "hoch"), K(Down, "Runter", "runter"), K(Left, "Links", "liste"), K(Right, "Rechts", "info"), K(Ok, "OK", "ok"),
+            K(Back, "Zurück", "letzter"), K(0x20223, "Home (Haus)", "vollbild"), K(0x20040, "Menü", "liste"),
+            K(0x200B4, "Zurückspulen", ""), K(0x200CD, "Play/Pause", "pause"), K(0x200B3, "Vorspulen", "live"),
+            K(0x200E9, "Lauter", "lauter"), K(0x200EA, "Leiser", "leiser"), K(0x200E2, "Stumm", "stumm"), K(0x2008D, "TV-Taste", "text"),
+            K(0xEF00A1, "App-Taste 1", "fav1"), K(0xEF00A2, "App-Taste 2", "fav2"), K(0xEF00A3, "App-Taste 3", "fav3"), K(0xEF00A4, "App-Taste 4", "fav4")
+        };
+
+        // Kennung in der ini-Datei, Text im Menue; null = Trennlinie
+        public static readonly string[][] Actions =
+        {
+            new[] { "", "Keine Funktion" }, null,
+            new[] { "hoch", "Vorheriger Sender in der Liste" }, new[] { "runter", "Nächster Sender in der Liste" }, new[] { "letzter", "Zuletzt gesehener Sender" },
+            new[] { "ok", "Senderliste öffnen / Sender auswählen" }, new[] { "liste", "Senderliste öffnen / schließen" }, null,
+            new[] { "fav1", "Lieblingssender 1" }, new[] { "fav2", "Lieblingssender 2" }, new[] { "fav3", "Lieblingssender 3" }, new[] { "fav4", "Lieblingssender 4" }, null,
+            new[] { "lauter", "Lauter" }, new[] { "leiser", "Leiser" }, new[] { "stumm", "Ton aus / an" }, null,
+            new[] { "pause", "Pause / weiter" }, new[] { "live", "Zurück zum Livebild" }, new[] { "text", "Teletext ein / aus" }, new[] { "info", "Sendername und Uhrzeit" }, null,
+            new[] { "vollbild", "Fernsehbild im Vollbild" }, new[] { "vollbildwechsel", "Vollbild ein / aus" }, new[] { "standby", "Fernsehen aus / ein" }
+        };
+
+        public static Dictionary<int, string> Map = Defaults();
+        public static Dictionary<int, string> Defaults() { return All.ToDictionary(k => k.Code, k => k.Default); }
+
+        // Die OK-Taste meldet sich je nach Modell verschieden
+        public static int Normal(int code) { return code == 0x10058 || code == 0x20041 ? Ok : code; }
+        public static string Action(int code) { string a; return Map.TryGetValue(code, out a) ? a : ""; }
+        public static string Id(int code) { return (code >> 16) + ":" + (code & 0xFFFF).ToString("X"); }
+        public static string Name(int code) { var k = All.FirstOrDefault(x => x.Code == code); return k != null ? k.Name : "Weitere Taste (" + Id(code) + ")"; }
+        public static string Label(string action) { return Actions.First(a => a != null && a[0] == action)[1]; }
+
+        public static void Read(string id, string action)
+        {
+            var w = id.Split(':');
+            int rep, code;
+            if (w.Length != 2 || !int.TryParse(w[0], out rep) || !int.TryParse(w[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out code)) return;
+            if (Actions.Any(a => a != null && a[0] == action)) Map[rep << 16 | code] = action;
+        }
+
+        public static string Write()
+        {
+            var def = Defaults();
+            return string.Concat(Map.Where(m => (def.ContainsKey(m.Key) ? def[m.Key] : "") != m.Value).OrderBy(m => m.Key).Select(m => "fb " + Id(m.Key) + "=" + m.Value + "\r\n"));
+        }
     }
 
     // Fernbedienung ueber den FireRemote-Empfaenger (XIAO ESP32-C6 am USB-Anschluss).
@@ -1219,6 +1275,7 @@ namespace KabelTV
         public event Action<int> Picked;
         public Segments(params string[] n) { names = n; SetStyle(ControlStyles.Selectable, false); Cursor = Cursors.Hand; }
         public int Selected { set { selected = value; Invalidate(); } }
+        public void Pick(int i) { if (Picked != null) Picked(i); }
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
@@ -1703,7 +1760,7 @@ namespace KabelTV
             var headRight = new Panel { Dock = DockStyle.Right, Width = Ui.S(256) };
             design = Ui.Btn("", 44, (s, e) => { Store.Design = Ui.Dark ? "hell" : "dunkel"; Store.SaveSettings(); ApplyTheme(); });
             design.Location = new Point(Ui.S(4), Ui.S(8));
-            var manage = Ui.Btn("Sender verwalten", 186, (s, e) => Manage(), Glyph.Gear);
+            var manage = Ui.Btn("Einstellungen", 160, (s, e) => Manage(), Glyph.Gear);
             manage.Location = new Point(Ui.S(56), Ui.S(8));
             headRight.Controls.Add(design); headRight.Controls.Add(manage);
             head.Controls.Add(now); head.Controls.Add(logo); head.Controls.Add(headRight);
@@ -1825,7 +1882,7 @@ namespace KabelTV
             ActiveControl = list;
             if (all.Count == 0)
             {
-                video.Show("Willkommen bei KabelTV", "Es sind noch keine Sender eingetragen.\nOben rechts auf „Sender verwalten“ klicken.");
+                video.Show("Willkommen bei KabelTV", "Es sind noch keine Sender eingetragen.\nOben rechts auf „Einstellungen“ klicken.");
                 if (MessageBox.Show(this, "Es sind noch keine Sender eingetragen.\n\nSenderliste jetzt von der FRITZ!Box laden?", "KabelTV",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) FirstLoad();
                 return;
@@ -1853,7 +1910,7 @@ namespace KabelTV
             }
             catch (Exception ex)
             {
-                video.Show("Keine Senderliste gefunden", ex.Message + "\n\nIst auf der FRITZ!Box unter „DVB-C“ Live-TV aktiviert?\nAlternativ über „Sender verwalten“ eine m3u-Datei öffnen.");
+                video.Show("Keine Senderliste gefunden", ex.Message + "\n\nIst auf der FRITZ!Box unter „DVB-C“ Live-TV aktiviert?\nAlternativ über „Einstellungen“ eine m3u-Datei öffnen.");
             }
         }
 
@@ -1972,13 +2029,13 @@ namespace KabelTV
 
         // ---------------------------------------------------------- Fernbedienung
 
-        const int KUp = 0x10052, KDown = 0x10051, KLeft = 0x10050, KRight = 0x1004F, KOk = 0x10028, KOk2 = 0x10058, KOk3 = 0x20041,
-            KBack = 0x100F1, KPower = 0x10066, KHome = 0x20223, KMenu = 0x20040, KMic = 0x20221, KPlay = 0x200CD, KForward = 0x200B3,
-            KVolUp = 0x200E9, KVolDown = 0x200EA, KMute = 0x200E2, KGuide = 0x2008D, KApp1 = 0xEF00A1, KApp4 = 0xEF00A4;
         readonly Remote remote = new Remote();
         readonly System.Windows.Forms.Timer repeat = new System.Windows.Forms.Timer();
         int held;              // Taste, die gerade gehalten wird
-        bool heldDone;         // langes Druecken einer App-Taste schon ausgefuehrt
+        int heldFav;           // 1-4: Taste mit Lieblingssender, lang = merken
+        bool heldNav;          // Taste steuert Liste oder Teletext
+        bool heldDone;         // langes Druecken schon ausgefuehrt
+        EditForm settings;     // offene Einstellungen
         bool browse, standby;  // Senderliste per Fernbedienung offen / Fernsehen "aus"
         DateTime browseTouch, standbySince;
         Channel previous;
@@ -2000,77 +2057,107 @@ namespace KabelTV
 
         void RemoteKey(int k, bool down)
         {
-            if (!CanFocus && WindowState != FormWindowState.Minimized) return; // „Sender verwalten“ ist offen
-            var app = k >= KApp1 && k <= KApp4;
+            k = RemoteKeys.Normal(k);
+            if (settings != null) { repeat.Stop(); held = 0; if (down) settings.ShowKey(k); return; } // nur anzeigen, welche Taste es ist
+            if (!CanFocus && WindowState != FormWindowState.Minimized) return; // anderes Fenster ist offen
             if (!down)
             {
                 if (k == held)
                 {
                     repeat.Stop(); held = 0;
-                    if (app && !heldDone && !standby) JumpTo(k - KApp1);
+                    if (heldFav > 0 && !heldDone && !standby) JumpTo(heldFav - 1);
                 }
                 return;
             }
-            repeat.Stop(); held = k; heldDone = false;
-            if (k == KPower) { Standby(!standby); return; }
+            var act = RemoteKeys.Action(k);
+            repeat.Stop(); held = k; heldDone = false; heldFav = 0; heldNav = false;
+            if (act == "standby" || standby && k == RemoteKeys.Power) { Standby(!standby); return; }
             if (standby) return;
-            if (app) { repeat.Interval = 1300; repeat.Start(); return; } // lang = Sender merken
+            heldNav = Steers(k);
+            if (!heldNav && act.StartsWith("fav", StringComparison.Ordinal)) { heldFav = act[3] - '0'; repeat.Interval = 1300; repeat.Start(); return; }
+            var again = heldNav ? k == RemoteKeys.Up || k == RemoteKeys.Down : act == "lauter" || act == "leiser";
             Press(k);
-            if (k == KVolUp || k == KVolDown || (k == KUp || k == KDown) && (browse || text > 0)) { repeat.Interval = 450; repeat.Start(); }
+            if (again) { repeat.Interval = 450; repeat.Start(); }
         }
 
         void Repeat()
         {
-            if (held >= KApp1 && held <= KApp4)
+            if (heldFav > 0)
             {
                 repeat.Stop(); heldDone = true;
                 if (current == null) return;
-                Store.AppKeys[held - KApp1] = current.Url;
+                Store.AppKeys[heldFav - 1] = current.Url;
                 Store.SaveSettings();
-                Note("Taste " + (held - KApp1 + 1) + " merkt sich jetzt " + current.Name);
+                Note("Lieblingssender " + heldFav + " ist jetzt " + current.Name);
                 return;
             }
             repeat.Interval = 130;
-            if (held != 0 && !standby) Press(held);
+            if (held == 0 || standby || heldNav != Steers(held)) repeat.Stop(); // Liste inzwischen zu
+            else Press(held);
         }
 
-        void Press(int k)
+        // In Senderliste und Teletext haben Steuerkreuz, OK und Zurueck feste Aufgaben,
+        // sonst gilt die eingestellte Belegung
+        bool Steers(int k)
+        {
+            return (browse || text > 0) && (k == RemoteKeys.Up || k == RemoteKeys.Down || k == RemoteKeys.Left || k == RemoteKeys.Right || k == RemoteKeys.Ok || k == RemoteKeys.Back);
+        }
+
+        void Press(int k) { if (Steers(k)) Steer(k); else Do(RemoteKeys.Action(k)); }
+
+        void Steer(int k)
         {
             switch (k)
             {
-                case KUp:
-                case KDown:
-                    var d = k == KUp ? -1 : 1;
+                case RemoteKeys.Up:
+                case RemoteKeys.Down:
+                    var d = k == RemoteKeys.Up ? -1 : 1;
                     if (text > 0) OpenText(d < 0 ? (text >= 899 ? 100 : text + 1) : (text <= 100 ? 899 : text - 1));
-                    else if (browse) MoveCursor(d);
-                    else Zap(d);
+                    else MoveCursor(d);
                     break;
-                case KLeft:
-                case KRight:
-                    var r = k == KRight ? 1 : -1;
+                case RemoteKeys.Left:
+                case RemoteKeys.Right:
+                    var r = k == RemoteKeys.Right ? 1 : -1;
                     if (text > 0) OpenText(Math.Max(100, Math.Min(899, text + 10 * r)));
-                    else if (browse) { SetTab((tab + r + 3) % 3); Browse(); }
-                    else if (r < 0) Browse(); else Info();
+                    else { SetTab((tab + r + 3) % 3); Browse(); }
                     break;
-                case KOk: case KOk2: case KOk3:
-                    if (text > 0) break;
-                    if (!browse) { Browse(); break; }
-                    if (list.Pointed >= 0 && list.Pointed < list.Items.Count) { var c = list.Items[list.Pointed]; EndBrowse(); if (c != current) Select(c); }
-                    break;
-                case KMenu: if (browse) EndBrowse(); else { if (text > 0) CloseText(); Browse(); } break;
-                case KBack:
+                case RemoteKeys.Ok: if (text == 0) Choose(); break;
+                case RemoteKeys.Back: if (text > 0) CloseText(); else EndBrowse(); break;
+            }
+        }
+
+        void Choose()
+        {
+            if (list.Pointed < 0 || list.Pointed >= list.Items.Count) return;
+            var c = list.Items[list.Pointed];
+            EndBrowse();
+            if (c != current) Select(c);
+        }
+
+        void Do(string action)
+        {
+            switch (action)
+            {
+                case "hoch": EndBrowse(); Zap(-1); break;
+                case "runter": EndBrowse(); Zap(1); break;
+                case "letzter": EndBrowse(); if (previous != null && all.Contains(previous)) Select(previous); break;
+                case "ok": if (browse) Choose(); else { if (text > 0) CloseText(); Browse(); } break;
+                case "liste": if (browse) EndBrowse(); else { if (text > 0) CloseText(); Browse(); } break;
+                case "vollbild":
+                    EndBrowse();
                     if (text > 0) CloseText();
-                    else if (browse) EndBrowse();
-                    else if (previous != null && all.Contains(previous)) Select(previous);
+                    if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                    Activate();
+                    if (!full) ToggleFull();
                     break;
-                case KHome: EndBrowse(); ToggleFull(); break;
-                case KGuide: EndBrowse(); ToggleText(); break;
-                case KPlay: TogglePause(); break;
-                case KForward: GoLive(); break;
-                case KVolUp: Vol(5); break;
-                case KVolDown: Vol(-5); break;
-                case KMute: ToggleMute(); break;
-                case KMic: Info(); break;
+                case "vollbildwechsel": EndBrowse(); ToggleFull(); break;
+                case "text": EndBrowse(); ToggleText(); break;
+                case "pause": TogglePause(); break;
+                case "live": GoLive(); break;
+                case "lauter": Vol(5); break;
+                case "leiser": Vol(-5); break;
+                case "stumm": ToggleMute(); break;
+                case "info": Info(); break;
             }
         }
 
@@ -2107,12 +2194,14 @@ namespace KabelTV
             if (current != null) player.Osd(current.Number + "  " + current.Name + "   " + DateTime.Now.ToString("HH:mm"), Math.Max(24, video.Height / 16));
         }
 
-        // App-Tasten: gemerkter Sender, sonst der erste bis vierte Favorit
+        // Lieblingssender 1-4: gemerkter Sender, sonst der erste bis vierte Favorit
+        public static Channel Fav(List<Channel> l, int n) { return l.FirstOrDefault(x => x.Url == Store.AppKeys[n]) ?? l.Where(x => x.Favorite).Skip(n).FirstOrDefault(); }
+
         void JumpTo(int n)
         {
-            var c = all.FirstOrDefault(x => x.Url == Store.AppKeys[n]) ?? all.Where(x => x.Favorite).Skip(n).FirstOrDefault();
+            var c = Fav(all, n);
             EndBrowse();
-            if (c == null) Note("Taste " + (n + 1) + " ist frei – lange drücken merkt den Sender");
+            if (c == null) Note("Lieblingssender " + (n + 1) + " ist frei – lange drücken merkt den Sender");
             else if (c != current || text > 0) Select(c);
             else Info();
         }
@@ -2372,7 +2461,9 @@ namespace KabelTV
             using (var d = new EditForm(all))
             {
                 d.Icon = Icon;
-                if (d.ShowDialog(this) != DialogResult.OK) return;
+                settings = d;
+                try { if (d.ShowDialog(this) != DialogResult.OK) return; }
+                finally { settings = null; }
                 all = d.Result;
             }
             Renumber();
@@ -2485,21 +2576,44 @@ namespace KabelTV
         }
     }
 
-    // -------------------------------------------------------- Sender verwalten
+    // -------------------------------------------------------- Einstellungen
 
     class EditForm : Form
     {
         public List<Channel> Result;
-        readonly DataGridView grid;
+        readonly DataGridView grid, keys;
+        readonly Panel channelPage, keyPage;
+        readonly Segments tabs;
+        readonly Dictionary<int, string> map = new Dictionary<int, string>(RemoteKeys.Map);
         readonly TextBox host;
         readonly Label info;
         readonly PillButton box;
         readonly ComboBox buffer;
         readonly List<int> bufferValues = new List<int> { 1000, 2000, 3000, 5000, 8000 };
 
+        static DataGridView Grid()
+        {
+            var g = new DataGridView
+            {
+                Dock = DockStyle.Fill, AllowUserToAddRows = false, AllowUserToResizeRows = false, RowHeadersVisible = false,
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                BackgroundColor = Ui.Side, BorderStyle = BorderStyle.None, GridColor = Ui.Back, EnableHeadersVisualStyles = false,
+                ColumnHeadersHeight = Ui.S(34), ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing
+            };
+            g.DefaultCellStyle.Font = g.ColumnHeadersDefaultCellStyle.Font = Ui.F(15);
+            g.DefaultCellStyle.BackColor = Ui.Side;
+            g.DefaultCellStyle.ForeColor = Ui.Text;
+            g.DefaultCellStyle.SelectionBackColor = Ui.Hover;
+            g.DefaultCellStyle.SelectionForeColor = Ui.Text;
+            g.ColumnHeadersDefaultCellStyle.BackColor = Ui.Head;
+            g.ColumnHeadersDefaultCellStyle.ForeColor = Ui.Text;
+            g.RowTemplate.Height = Ui.S(32);
+            return g;
+        }
+
         public EditForm(List<Channel> channels)
         {
-            Text = "Sender verwalten";
+            Text = "Einstellungen";
             StartPosition = FormStartPosition.CenterParent;
             ClientSize = new Size(Ui.S(980), Ui.S(620));
             MinimumSize = new Size(Ui.S(960), Ui.S(420));
@@ -2518,21 +2632,8 @@ namespace KabelTV
             top.Controls.Add(Ui.Btn("m3u-Datei öffnen …", 180, (s, e) => FromFile()));
             top.Controls.Add(Ui.Btn("Liste exportieren …", 180, (s, e) => Export()));
 
-            grid = new DataGridView
-            {
-                Dock = DockStyle.Fill, AllowUserToAddRows = false, AllowUserToResizeRows = false, RowHeadersVisible = false,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                BackgroundColor = Ui.Side, BorderStyle = BorderStyle.None, GridColor = Ui.Back, EnableHeadersVisualStyles = false,
-                EditMode = DataGridViewEditMode.EditOnKeystrokeOrF2, ColumnHeadersHeight = Ui.S(34),
-                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing
-            };
-            grid.DefaultCellStyle.BackColor = Ui.Side;
-            grid.DefaultCellStyle.ForeColor = Ui.Text;
-            grid.DefaultCellStyle.SelectionBackColor = Ui.Hover;
-            grid.DefaultCellStyle.SelectionForeColor = Ui.Text;
-            grid.ColumnHeadersDefaultCellStyle.BackColor = Ui.Head;
-            grid.ColumnHeadersDefaultCellStyle.ForeColor = Ui.Text;
-            grid.RowTemplate.Height = Ui.S(32);
+            grid = Grid();
+            grid.EditMode = DataGridViewEditMode.EditOnKeystrokeOrF2;
             grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Nr.", ReadOnly = true, FillWeight = 7 });
             grid.Columns.Add(new DataGridViewCheckBoxColumn { HeaderText = "Favorit", FillWeight = 9 });
             grid.Columns.Add(new DataGridViewCheckBoxColumn { HeaderText = "Radio", FillWeight = 8 });
@@ -2541,6 +2642,18 @@ namespace KabelTV
             foreach (DataGridViewColumn c in grid.Columns) c.SortMode = DataGridViewColumnSortMode.NotSortable;
             grid.CellDoubleClick += (s, e) => { if (e.RowIndex >= 0 && e.ColumnIndex >= 3) grid.BeginEdit(true); };
             grid.RowsRemoved += (s, e) => Numbers();
+
+            keys = Grid();
+            keys.ReadOnly = true;
+            keys.DefaultCellStyle.Padding = keys.ColumnHeadersDefaultCellStyle.Padding = new Padding(Ui.S(8), 0, 0, 0);
+            keys.AllowUserToDeleteRows = false;
+            keys.MultiSelect = false;
+            keys.Cursor = Cursors.Hand;
+            keys.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Taste", FillWeight = 30 });
+            keys.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Funktion", FillWeight = 70 });
+            foreach (DataGridViewColumn c in keys.Columns) c.SortMode = DataGridViewColumnSortMode.NotSortable;
+            keys.CellMouseClick += (s, e) => { if (e.RowIndex >= 0 && e.Button == MouseButtons.Left) Pick(e.RowIndex); };
+            keys.KeyDown += (s, e) => { if ((e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) && keys.CurrentRow != null) { e.Handled = true; Pick(keys.CurrentRow.Index); } };
 
             var bottom = new Panel { Dock = DockStyle.Bottom, Height = Ui.S(56) };
             var left = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Padding = new Padding(Ui.S(6), Ui.S(2), 0, 0) };
@@ -2559,12 +2672,90 @@ namespace KabelTV
             right.Controls.Add(Ui.Btn("Abbrechen", 110, (s, e) => DialogResult = DialogResult.Cancel));
             var ok = Ui.Btn("Speichern", 116, (s, e) => Ok(), Glyph.None, Look.Accent);
             right.Controls.Add(ok);
-            bottom.Controls.Add(left); bottom.Controls.Add(right);
+            var keyLeft = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Visible = false, Padding = new Padding(Ui.S(6), Ui.S(2), 0, 0) };
+            keyLeft.Controls.Add(Ui.Btn("Standard wiederherstellen", 220, (s, e) => ResetKeys()));
+            bottom.Controls.Add(left); bottom.Controls.Add(keyLeft); bottom.Controls.Add(right);
             info = new Label { Dock = DockStyle.Bottom, Height = Ui.S(30), TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(Ui.S(10), 0, 0, 0), ForeColor = Ui.Dim, UseMnemonic = false };
-            Controls.Add(grid); Controls.Add(info); Controls.Add(bottom); Controls.Add(top);
+
+            tabs = new Segments("Sender", "Fernbedienung") { Bounds = new Rectangle(Ui.S(10), Ui.S(9), Ui.S(320), Ui.S(38)) };
+            var head = new Panel { Dock = DockStyle.Top, Height = Ui.S(54) };
+            head.Controls.Add(tabs);
+            channelPage = new Panel { Dock = DockStyle.Fill };
+            channelPage.Controls.Add(grid); channelPage.Controls.Add(top);
+            keyPage = new Panel { Dock = DockStyle.Fill, Visible = false };
+            keyPage.Controls.Add(keys);
+            tabs.Picked += i =>
+            {
+                grid.EndEdit();
+                tabs.Selected = i;
+                channelPage.Visible = left.Visible = i == 0;
+                keyPage.Visible = keyLeft.Visible = i == 1;
+                if (i == 1) ListKeys(-1);
+                Info(i == 0 ? ChannelHint : KeyHint);
+            };
+            Controls.Add(channelPage); Controls.Add(keyPage); Controls.Add(info); Controls.Add(bottom); Controls.Add(head);
             HandleCreated += (s, e) => Ui.Caption(this);
             Put(channels);
-            Info("Doppelklick auf Name oder Link zum Ändern. Mehrere Zeilen mit Strg oder Umschalt markieren.");
+            Info(ChannelHint);
+        }
+
+        const string ChannelHint = "Doppelklick auf Name oder Link zum Ändern. Mehrere Zeilen mit Strg oder Umschalt markieren.";
+        const string KeyHint = "Zeile anklicken und Funktion wählen. Eine Taste auf der Fernbedienung drücken zeigt ihre Zeile.";
+
+        void ListKeys(int select)
+        {
+            var l = Take();
+            var first = keys.FirstDisplayedScrollingRowIndex;
+            keys.Rows.Clear();
+            foreach (var code in RemoteKeys.All.Select(k => k.Code).Concat(map.Keys.Where(k => RemoteKeys.All.All(x => x.Code != k)).OrderBy(k => k)))
+                keys.Rows[keys.Rows.Add(RemoteKeys.Name(code), FunctionText(map[code], l))].Tag = code;
+            foreach (DataGridViewRow r in keys.Rows)
+            {
+                if (map[(int)r.Tag] == "") r.Cells[1].Style.ForeColor = Ui.Dim;
+                if ((int)r.Tag == select) keys.CurrentCell = r.Cells[0];
+            }
+            if (select != -1 && first >= 0 && first < keys.Rows.Count && !keys.CurrentRow.Displayed) keys.FirstDisplayedScrollingRowIndex = first;
+        }
+
+        // Bei Lieblingssendern auch zeigen, welcher Sender gerade dahinter steckt
+        static string FunctionText(string action, List<Channel> l)
+        {
+            if (!action.StartsWith("fav", StringComparison.Ordinal)) return RemoteKeys.Label(action);
+            var c = MainForm.Fav(l, action[3] - '1');
+            return RemoteKeys.Label(action) + (c == null ? "  (noch frei)" : "  (" + c.Name + ")");
+        }
+
+        void Pick(int row)
+        {
+            var code = (int)keys.Rows[row].Tag;
+            var l = Take();
+            var m = new ContextMenuStrip { Font = Ui.F(15), Renderer = new ToolStripProfessionalRenderer(new MenuColors()), ForeColor = Ui.Text, BackColor = Ui.Card };
+            foreach (var a in RemoteKeys.Actions)
+            {
+                if (a == null) { m.Items.Add(new ToolStripSeparator()); continue; }
+                var id = a[0];
+                m.Items.Add(new ToolStripMenuItem(FunctionText(id, l).Replace("&", "&&"), null, (s, e) => { map[code] = id; ListKeys(code); }) { Checked = map[code] == id });
+            }
+            var cell = keys.GetCellDisplayRectangle(1, row, false);
+            m.Show(keys, new Point(cell.X, cell.Bottom));
+        }
+
+        void ResetKeys()
+        {
+            map.Clear();
+            foreach (var d in RemoteKeys.Defaults()) map[d.Key] = d.Value;
+            ListKeys(-1);
+            Info("Alle Tasten stehen wieder auf Standard. Zum Übernehmen „Speichern“ klicken.");
+        }
+
+        // Taste auf der Fernbedienung gedrueckt, waehrend die Einstellungen offen sind
+        public void ShowKey(int code)
+        {
+            if (!keyPage.Visible) return;
+            var fresh = !map.ContainsKey(code);
+            if (fresh) map[code] = "";
+            ListKeys(code);
+            Info(fresh ? "Neue Taste gefunden. Zeile anklicken und Funktion wählen." : "Gedrückt: " + RemoteKeys.Name(code));
         }
 
         void Info(string t) { info.Text = t; }
@@ -2693,6 +2884,7 @@ namespace KabelTV
             var bad = l.FindIndex(c => c.Name == "" || !M3u.ValidUrl(c.Url));
             if (bad >= 0)
             {
+                if (!channelPage.Visible) tabs.Pick(0);
                 grid.ClearSelection();
                 grid.CurrentCell = grid.Rows[bad].Cells[l[bad].Name == "" ? 3 : 4];
                 MessageBox.Show(this, "In Zeile " + (bad + 1) + " fehlt der Name oder der Link ist ungültig.\nLinks beginnen zum Beispiel mit rtsp:// oder http://", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -2701,6 +2893,7 @@ namespace KabelTV
             var h = host.Text.Trim();
             if (h != "") Store.Host = h;
             Store.Buffer = bufferValues[buffer.SelectedIndex];
+            RemoteKeys.Map = map;
             Result = l;
             DialogResult = DialogResult.OK;
         }

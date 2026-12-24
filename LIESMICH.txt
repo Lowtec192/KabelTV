@@ -40,21 +40,28 @@ OK oder links          Senderliste öffnen: hoch/runter wählen, OK = einschalte
                        links/rechts = Favoriten, TV, Radio
 Rechts oder Mikrofon   Sendername und Uhrzeit zeigen
 Zurück                 Liste oder Text schließen, sonst letzter Sender
-Haus                   Vollbild ein / aus
+Haus                   Fernsehbild im Vollbild (schließt Liste und Text)
 Menü                   Senderliste öffnen / schließen
 Play/Pause             Pause, Vorspulen = zurück zu Live
 TV-/Programmtaste      Teletext (hoch/runter = Seite, links/rechts = 10 Seiten)
 Laut, leise, stumm     Lautstärke
 App-Tasten             kurz: Lieblingssender, 2 Sekunden halten: aktuellen Sender merken
 Power                  Fernsehen aus / ein (das Programm bleibt geöffnet)
+Zurückspulen           frei
 
-SENDER VERWALTEN
-Oben rechts: Sender laden, m3u-Datei öffnen, umbenennen, sortieren,
-löschen oder eigene Links eintragen. Erneutes Laden von der Box
+TASTEN SELBST BELEGEN
+Einstellungen > Fernbedienung: Zeile anklicken, Funktion wählen,
+Speichern. Drückt man dort eine Taste auf der Fernbedienung, springt
+die Liste zu ihr; unbekannte Tasten kommen neu dazu. In Senderliste
+und Teletext behalten Steuerkreuz, OK und Zurück ihre Aufgabe.
+
+EINSTELLUNGEN
+Oben rechts, Reiter "Sender": Sender laden, m3u-Datei öffnen,
+umbenennen, sortieren, löschen oder eigene Links eintragen. Erneutes Laden von der Box
 aktualisiert die Links; Favoriten und Reihenfolge bleiben erhalten.
 
 RUCKELT DAS BILD?
-Unter "Sender verwalten" unten den Puffer erhöhen (Standard 3 s).
+In den Einstellungen unter "Sender" unten den Puffer erhöhen (Standard 3 s).
 Größer = weniger Ruckler, das Umschalten dauert aber länger.
 
 HELL ODER DUNKEL

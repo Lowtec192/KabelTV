@@ -56,6 +56,8 @@ Im Vollbild erscheint die Senderliste, wenn die Maus an den linken Rand fährt. 
 
 Windows verweigert manche Fire-TV-Fernbedienungen (getestet: P4C6EN) mit einem Treiberfehler. Der Empfänger **FireRemote**, ein XIAO ESP32-C6 am USB-Anschluss, umgeht das. Er ist ein eigenes Projekt. KabelTV findet ihn selbst und zeigt unten den Batteriestand an.
 
+Die Tasten lassen sich unter **Einstellungen → Fernbedienung** frei belegen. Drückt man dort eine Taste auf der Fernbedienung, springt die Liste zu ihr. Unbekannte Tasten anderer Modelle kommen neu dazu.
+
 KabelTV sucht dafür serielle Anschlüsse mit der USB-Kennung `303A:1001`, sendet `?` und erwartet `FR HELLO`. Meldet sich ein Board anders, lässt KabelTV es in Ruhe.
 
 ## Dateien
