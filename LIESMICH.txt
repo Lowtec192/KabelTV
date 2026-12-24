@@ -50,9 +50,9 @@ Power                  Fernsehen aus / ein (das Programm bleibt geöffnet)
 Zurückspulen           frei
 
 TASTEN SELBST BELEGEN
-Einstellungen > Fernbedienung: Zeile anklicken, Funktion wählen,
-Speichern. Drückt man dort eine Taste auf der Fernbedienung, springt
-die Liste zu ihr; unbekannte Tasten kommen neu dazu. In Senderliste
+Einstellungen > Fernbedienung: Taste im Bild anklicken, Funktion
+wählen, Speichern. Drückt man eine Taste auf der echten Fernbedienung,
+leuchtet sie im Bild auf; unbekannte Tasten kommen neu dazu. In Senderliste
 und Teletext behalten Steuerkreuz, OK und Zurück ihre Aufgabe.
 
 EINSTELLUNGEN

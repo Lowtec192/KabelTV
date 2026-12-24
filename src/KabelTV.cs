@@ -2576,12 +2576,189 @@ namespace KabelTV
         }
     }
 
+    // Zeichnung der Fernbedienung in der Mitte, links und rechts die Belegung mit Linien zur
+    // jeweiligen Taste. Koordinaten beziehen sich auf das Originalbild.
+    class RemoteView : Drawn
+    {
+        class Spot
+        {
+            public int Code; public bool Right; public PointF Dot; public PointF[] Way; public RectangleF[] Keys;
+        }
+        const float OffX = 311, OffY = 163, ImgW = 241, ImgH = 842;
+        static readonly Bitmap Picture = LoadPicture();
+        static Bitmap LoadPicture()
+        {
+            try { using (var i = typeof(RemoteView).Assembly.GetManifestResourceStream("fernbedienung.png")) using (var t = Image.FromStream(i)) return new Bitmap(t); }
+            catch (Exception) { return null; }
+        }
+        static RectangleF Rc(float cx, float cy, float w, float h) { return new RectangleF(cx - w / 2, cy - h / 2, w, h); }
+        static Spot P(int code, bool right, float x, float y, RectangleF key, params PointF[] way)
+        {
+            return new Spot { Code = code, Right = right, Dot = new PointF(x, y), Keys = new[] { key }, Way = way };
+        }
+
+        // Je Seite von oben nach unten, damit sich keine Linien kreuzen
+        static readonly Spot[] Spots =
+        {
+            P(RemoteKeys.Power, false, 346, 220, Rc(363, 220, 38, 38)),
+            P(RemoteKeys.Up, false, 431, 336, Rc(431, 336, 90, 34)),
+            P(RemoteKeys.Left, false, 358, 410, Rc(358, 410, 34, 90)),
+            P(0x20223, false, 414, 528, Rc(431, 545, 50, 50), new PointF(397, 511)),
+            P(RemoteKeys.Back, false, 341, 545, Rc(364, 545, 50, 50)),
+            P(0x200CD, false, 414, 595, Rc(431, 612, 50, 50), new PointF(397, 578)),
+            P(0x200B4, false, 341, 612, Rc(364, 612, 50, 50)),
+            P(0x200E2, false, 341, 679, Rc(364, 679, 50, 50)),
+            P(0x200EA, false, 409, 743, Rc(431, 741, 48, 54)),
+            P(0xEF00A1, false, 342, 804, Rc(381, 804, 82, 31)),
+            P(0xEF00A3, false, 342, 854, Rc(381, 854, 82, 31)),
+            P(0x20221, true, 455, 273, Rc(431, 273, 50, 50)),
+            P(RemoteKeys.Ok, true, 470, 380, Rc(431, 410, 106, 106)),
+            P(RemoteKeys.Right, true, 505, 420, Rc(505, 410, 34, 90)),
+            P(RemoteKeys.Down, true, 440, 485, Rc(431, 484, 90, 34), new PointF(464, 509)),
+            P(0x20040, true, 521, 545, Rc(498, 545, 50, 50)),
+            P(0x200B3, true, 521, 612, Rc(498, 612, 50, 50)),
+            P(0x200E9, true, 450, 660, Rc(431, 681, 48, 54), new PointF(465, 645)),
+            P(0x2008D, true, 521, 679, Rc(498, 679, 50, 50)),
+            P(0xEF00A2, true, 520, 804, Rc(480, 804, 82, 31)),
+            P(0xEF00A4, true, 520, 854, Rc(480, 854, 82, 31))
+        };
+
+        class Card { public int Code; public Spot Spot; public string Name, Text; public bool Free; public RectangleF Box; }
+        readonly List<Card> cards = new List<Card>();
+        int hot = -1, selected = -1;
+        int mainRows, moreRows;
+        RectangleF image;
+        public event Action<int, Rectangle> Picked;
+
+        public RemoteView() { SetStyle(ControlStyles.Selectable, false); }
+
+        public int MinHeight { get { return Ui.S(42) * (mainRows + moreRows) + Ui.S(12); } }
+        public int Selected { get { return selected; } set { selected = value; Invalidate(); } }
+        public Rectangle BoxOf(int code) { var c = cards.FirstOrDefault(x => x.Code == code); return c == null ? Rectangle.Empty : Rectangle.Round(c.Box); }
+
+        // text liefert die Beschriftung, "" steht fuer eine freie Taste; more = Tasten anderer Modelle
+        public void Fill(Dictionary<int, string> map, Func<string, string> text)
+        {
+            cards.Clear();
+            foreach (var s in Spots) cards.Add(new Card { Code = s.Code, Spot = s });
+            foreach (var k in map.Keys.Where(k => Spots.All(s => s.Code != k)).OrderBy(k => k)) cards.Add(new Card { Code = k });
+            foreach (var c in cards) { c.Name = RemoteKeys.Name(c.Code); c.Text = text(map[c.Code]); c.Free = map[c.Code] == ""; }
+            mainRows = Math.Max(Spots.Count(s => s.Right), Spots.Count(s => !s.Right));
+            moreRows = (cards.Count - Spots.Length + 1) / 2;
+            Arrange();
+        }
+
+        void Arrange()
+        {
+            if (Width < 10 || cards.Count == 0) return;
+            float pitch = Math.Min(Ui.S(52), (Height - Ui.S(12)) / (float)(mainRows + moreRows)), h = pitch - Ui.S(5), top = Ui.S(6), area = pitch * mainRows;
+            float ih = Math.Min(area - Ui.S(4), Ui.S(620)), iw = ih * ImgW / ImgH, gap = Ui.S(34);
+            image = new RectangleF((Width - iw) / 2, top + (area - ih) / 2, iw, ih);
+            float w = image.X - gap - Ui.S(10), right = image.Right + gap;
+            foreach (var side in new[] { false, true })
+            {
+                var l = cards.Where(c => c.Spot != null && c.Spot.Right == side).ToList();
+                var step = area / l.Count;
+                for (int i = 0; i < l.Count; i++) l[i].Box = new RectangleF(side ? right : Ui.S(10), top + step * i + (step - h) / 2, w, h);
+            }
+            var more = cards.Where(c => c.Spot == null).ToList();
+            for (int i = 0; i < more.Count; i++) more[i].Box = new RectangleF(i % 2 == 1 ? right : Ui.S(10), top + area + pitch * (i / 2) + Ui.S(2), w, h);
+            Invalidate();
+        }
+
+        protected override void OnResize(EventArgs e) { base.OnResize(e); Arrange(); }
+
+        PointF Map(PointF p) { var f = image.Width / ImgW; return new PointF(image.X + (p.X - OffX) * f, image.Y + (p.Y - OffY) * f); }
+        RectangleF Map(RectangleF r) { var f = image.Width / ImgW; var p = Map(r.Location); return new RectangleF(p.X, p.Y, r.Width * f, r.Height * f); }
+
+        // Feld oder Taste unter der Maus. OK liegt im Steuerkreuz und wird daher rund geprueft
+        int Hit(Point p)
+        {
+            foreach (var c in cards)
+            {
+                if (c.Box.Contains(p)) return c.Code;
+                if (c.Spot == null) continue;
+                foreach (var k in c.Spot.Keys)
+                {
+                    var r = Map(k);
+                    if (!r.Contains(p)) continue;
+                    if (c.Code != RemoteKeys.Ok) return c.Code;
+                    double dx = p.X - r.X - r.Width / 2, dy = p.Y - r.Y - r.Height / 2;
+                    if (dx * dx + dy * dy < r.Width * r.Width / 4) return c.Code;
+                }
+            }
+            return -1;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            var h = Hit(e.Location);
+            if (h == hot) return;
+            hot = h;
+            Cursor = h < 0 ? Cursors.Default : Cursors.Hand;
+            Invalidate();
+        }
+        protected override void OnMouseLeave(EventArgs e) { hot = -1; base.OnMouseLeave(e); }
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            var h = Hit(e.Location);
+            if (h < 0 || e.Button != MouseButtons.Left) return;
+            Selected = h;
+            if (Picked != null) Picked(h, BoxOf(h));
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            if (Picture != null)
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.DrawImage(Picture, image);
+                g.PixelOffsetMode = PixelOffsetMode.Default;
+            }
+            foreach (var c in cards.OrderBy(x => x.Code == hot || x.Code == selected))
+            {
+                bool mark = c.Code == selected, on = mark || c.Code == hot;
+                if (c.Spot != null)
+                {
+                    if (on)
+                        foreach (var k in c.Spot.Keys)
+                            using (var q = Ui.Round(Map(k), k.Width))
+                            using (var b = new SolidBrush(Color.FromArgb(mark ? 110 : 60, Ui.AccentB))) g.FillPath(b, q);
+                    float edge = c.Spot.Right ? image.Right + Ui.S(5) : image.X - Ui.S(5), end = c.Spot.Right ? c.Box.X : c.Box.Right;
+                    var pts = new List<PointF> { Map(c.Spot.Dot) };
+                    pts.AddRange(c.Spot.Way.Select(Map));
+                    pts.Add(new PointF(edge, pts[pts.Count - 1].Y));
+                    pts.Add(new PointF(end, c.Box.Y + c.Box.Height / 2));
+                    using (var pen = new Pen(on ? Ui.AccentB : Color.FromArgb(150, 0x7a, 0x86, 0x9a), (on ? 2f : 1.2f) * Ui.Scale) { LineJoin = LineJoin.Round }) g.DrawLines(pen, pts.ToArray());
+                    float d = Ui.S(on ? 7 : 5);
+                    using (var b = new SolidBrush(on ? Ui.AccentB : Color.FromArgb(0x7a, 0x86, 0x9a))) g.FillEllipse(b, pts[0].X - d / 2, pts[0].Y - d / 2, d, d);
+                }
+                Ui.Box(g, c.Box, Ui.S(8), on ? Ui.Hover : Ui.Card, on ? Ui.Hover : Ui.Card, on ? Ui.AccentB : Ui.Border);
+                var r = Rectangle.Round(c.Box);
+                var half = r.Height / 2;
+                var flags = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis;
+                using (var small = Ui.F(12))
+                using (var big = Ui.F(15))
+                {
+                    TextRenderer.DrawText(g, c.Name, small, new Rectangle(r.X + Ui.S(12), r.Y + Ui.S(2), r.Width - Ui.S(20), half - Ui.S(2)), Ui.Dim, flags | TextFormatFlags.VerticalCenter);
+                    TextRenderer.DrawText(g, c.Text, big, new Rectangle(r.X + Ui.S(12), r.Y + half - Ui.S(3), r.Width - Ui.S(20), half + Ui.S(1)), c.Free ? Ui.Dim : Ui.Text, flags | TextFormatFlags.VerticalCenter);
+                }
+            }
+        }
+    }
+
     // -------------------------------------------------------- Einstellungen
 
     class EditForm : Form
     {
         public List<Channel> Result;
-        readonly DataGridView grid, keys;
+        readonly DataGridView grid;
+        readonly RemoteView keys;
         readonly Panel channelPage, keyPage;
         readonly Segments tabs;
         readonly Dictionary<int, string> map = new Dictionary<int, string>(RemoteKeys.Map);
@@ -2643,17 +2820,8 @@ namespace KabelTV
             grid.CellDoubleClick += (s, e) => { if (e.RowIndex >= 0 && e.ColumnIndex >= 3) grid.BeginEdit(true); };
             grid.RowsRemoved += (s, e) => Numbers();
 
-            keys = Grid();
-            keys.ReadOnly = true;
-            keys.DefaultCellStyle.Padding = keys.ColumnHeadersDefaultCellStyle.Padding = new Padding(Ui.S(8), 0, 0, 0);
-            keys.AllowUserToDeleteRows = false;
-            keys.MultiSelect = false;
-            keys.Cursor = Cursors.Hand;
-            keys.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Taste", FillWeight = 30 });
-            keys.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Funktion", FillWeight = 70 });
-            foreach (DataGridViewColumn c in keys.Columns) c.SortMode = DataGridViewColumnSortMode.NotSortable;
-            keys.CellMouseClick += (s, e) => { if (e.RowIndex >= 0 && e.Button == MouseButtons.Left) Pick(e.RowIndex); };
-            keys.KeyDown += (s, e) => { if ((e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) && keys.CurrentRow != null) { e.Handled = true; Pick(keys.CurrentRow.Index); } };
+            keys = new RemoteView { Location = Point.Empty };
+            keys.Picked += Pick;
 
             var bottom = new Panel { Dock = DockStyle.Bottom, Height = Ui.S(56) };
             var left = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Padding = new Padding(Ui.S(6), Ui.S(2), 0, 0) };
@@ -2682,8 +2850,9 @@ namespace KabelTV
             head.Controls.Add(tabs);
             channelPage = new Panel { Dock = DockStyle.Fill };
             channelPage.Controls.Add(grid); channelPage.Controls.Add(top);
-            keyPage = new Panel { Dock = DockStyle.Fill, Visible = false };
+            keyPage = new Panel { Dock = DockStyle.Fill, Visible = false, AutoScroll = true, BackColor = Ui.Side };
             keyPage.Controls.Add(keys);
+            keyPage.Resize += (s, e) => FitKeys();
             tabs.Picked += i =>
             {
                 grid.EndEdit();
@@ -2700,21 +2869,23 @@ namespace KabelTV
         }
 
         const string ChannelHint = "Doppelklick auf Name oder Link zum Ändern. Mehrere Zeilen mit Strg oder Umschalt markieren.";
-        const string KeyHint = "Zeile anklicken und Funktion wählen. Eine Taste auf der Fernbedienung drücken zeigt ihre Zeile.";
+        const string KeyHint = "Taste oder Feld anklicken und Funktion wählen. Drücken auf der echten Fernbedienung zeigt die Taste hier an.";
 
         void ListKeys(int select)
         {
             var l = Take();
-            var first = keys.FirstDisplayedScrollingRowIndex;
-            keys.Rows.Clear();
-            foreach (var code in RemoteKeys.All.Select(k => k.Code).Concat(map.Keys.Where(k => RemoteKeys.All.All(x => x.Code != k)).OrderBy(k => k)))
-                keys.Rows[keys.Rows.Add(RemoteKeys.Name(code), FunctionText(map[code], l))].Tag = code;
-            foreach (DataGridViewRow r in keys.Rows)
-            {
-                if (map[(int)r.Tag] == "") r.Cells[1].Style.ForeColor = Ui.Dim;
-                if ((int)r.Tag == select) keys.CurrentCell = r.Cells[0];
-            }
-            if (select != -1 && first >= 0 && first < keys.Rows.Count && !keys.CurrentRow.Displayed) keys.FirstDisplayedScrollingRowIndex = first;
+            keys.Fill(map, a => FunctionText(a, l));
+            FitKeys();
+            keys.Selected = select;
+            var box = keys.BoxOf(select);
+            if (select != -1 && (box.Bottom + keys.Top > keyPage.ClientSize.Height || box.Top + keys.Top < 0)) keyPage.AutoScrollPosition = new Point(0, box.Top - Ui.S(20));
+        }
+
+        // Nur wenn der Platz nicht reicht (kleines Fenster, viele fremde Tasten), wird gescrollt
+        void FitKeys()
+        {
+            var h = Math.Max(keyPage.Height, keys.MinHeight);
+            keys.Size = new Size(keyPage.Width - (h > keyPage.Height ? SystemInformation.VerticalScrollBarWidth : 0), h);
         }
 
         // Bei Lieblingssendern auch zeigen, welcher Sender gerade dahinter steckt
@@ -2725,9 +2896,8 @@ namespace KabelTV
             return RemoteKeys.Label(action) + (c == null ? "  (noch frei)" : "  (" + c.Name + ")");
         }
 
-        void Pick(int row)
+        void Pick(int code, Rectangle box)
         {
-            var code = (int)keys.Rows[row].Tag;
             var l = Take();
             var m = new ContextMenuStrip { Font = Ui.F(15), Renderer = new ToolStripProfessionalRenderer(new MenuColors()), ForeColor = Ui.Text, BackColor = Ui.Card };
             foreach (var a in RemoteKeys.Actions)
@@ -2736,8 +2906,7 @@ namespace KabelTV
                 var id = a[0];
                 m.Items.Add(new ToolStripMenuItem(FunctionText(id, l).Replace("&", "&&"), null, (s, e) => { map[code] = id; ListKeys(code); }) { Checked = map[code] == id });
             }
-            var cell = keys.GetCellDisplayRectangle(1, row, false);
-            m.Show(keys, new Point(cell.X, cell.Bottom));
+            m.Show(keys, new Point(box.X, box.Bottom));
         }
 
         void ResetKeys()
@@ -2755,7 +2924,7 @@ namespace KabelTV
             var fresh = !map.ContainsKey(code);
             if (fresh) map[code] = "";
             ListKeys(code);
-            Info(fresh ? "Neue Taste gefunden. Zeile anklicken und Funktion wählen." : "Gedrückt: " + RemoteKeys.Name(code));
+            Info(fresh ? "Neue Taste gefunden. Feld anklicken und Funktion wählen." : "Gedrückt: " + RemoteKeys.Name(code));
         }
 
         void Info(string t) { info.Text = t; }
