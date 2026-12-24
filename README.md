@@ -27,7 +27,7 @@ Einfacher TV- und Radio-Viewer für Windows, der die Live-TV-Streams einer FRITZ
 
 ## Installation
 
-1. KabelTV herunterladen (unter „Releases“, sobald eines vorliegt) oder selbst bauen.
+1. KabelTV unter [Releases](https://github.com/Lowtec192/KabelTV/releases/latest) herunterladen und entpacken (oder selbst bauen).
 2. Ordner auf den PC kopieren und `KabelTV.exe` starten. Eine Installation ist nicht nötig.
 3. Beim ersten Start die Senderliste von der FRITZ!Box laden lassen.
 4. Fragt die Windows-Firewall, „Private Netzwerke“ zulassen.
@@ -55,6 +55,8 @@ Im Vollbild erscheint die Senderliste, wenn die Maus an den linken Rand fährt. 
 ## Fernbedienung
 
 Windows verweigert manche Fire-TV-Fernbedienungen (getestet: P4C6EN) mit einem Treiberfehler. Der Empfänger **FireRemote**, ein XIAO ESP32-C6 am USB-Anschluss, umgeht das. Er ist ein eigenes Projekt. KabelTV findet ihn selbst und zeigt unten den Batteriestand an.
+
+![Tastenbelegung in den Einstellungen](docs/fernbedienung.png)
 
 Die Tasten lassen sich unter **Einstellungen → Fernbedienung** frei belegen. Drückt man dort eine Taste auf der Fernbedienung, leuchtet sie im Bild auf. Unbekannte Tasten anderer Modelle kommen neu dazu.
 
